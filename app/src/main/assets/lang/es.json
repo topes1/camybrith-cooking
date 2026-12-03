@@ -723,5 +723,22 @@
   "Collez l'adresse d'une page de recette : le robot récupère le titre, les ingrédients et les étapes.": "Pegue la dirección de una página de receta: el robot obtiene el título, los ingredientes y los pasos.",
   "Réglages convertis automatiquement pour les recettes écrites pour le Thermomix (Cookomix, Yummix…). Pour les autres recettes, la conversion est partielle : choisissez vous-même les réglages du robot.": "Los ajustes se convierten automáticamente en las recetas escritas para Thermomix (Cookomix, Yummix…). En las demás recetas la conversión es parcial: elija usted los ajustes del robot.",
   "Éditeur": "Editor",
-  "Fichiers Thermomix": "Archivos Thermomix"
+  "Fichiers Thermomix": "Archivos Thermomix",
+  "Anneau lumineux": "Anillo luminoso",
+  "Couleurs prédéfinies": "Colores predefinidos",
+  "Appuyez sur une couleur ou ajustez chaque LED pour tester l'anneau.": "Pulsa un color o ajusta cada LED para probar el anillo.",
+  "Rouge": "Rojo",
+  "Orange": "Naranja",
+  "Vert": "Verde",
+  "Cyan": "Cian",
+  "Blanc": "Blanco",
+  "Tout tester": "Probar todo",
+  "Arrêter le test": "Detener prueba",
+  "Rétablir": "Restablecer",
+  "Canaux manuels (0–79)": "Canales manuales (0–79)",
+  "Blanc (blue)": "Blanco (blue)",
+  "En attente d'un essai": "Esperando una prueba",
+  "Appliqué : %s (accès direct)": "Aplicado: %s (acceso directo)",
+  "Appliqué : %s (root)": "Aplicado: %s (root)",
+  "Échec d'écriture sur les LED de l'anneau": "Error al escribir en los LED del anillo"
 }

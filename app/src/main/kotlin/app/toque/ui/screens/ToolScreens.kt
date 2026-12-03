@@ -1,20 +1,27 @@
 package app.toque.ui.screens
 
+import android.graphics.Color
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import app.toque.Prefs
 import app.toque.core.i18n.tr
 import app.toque.core.machine.Snapshot
 import app.toque.core.protocol.Mcc
+import app.toque.core.ring.Rgb
 import app.toque.ui.Icon
+import app.toque.ui.KnobLight
 import app.toque.ui.MainActivity
 import app.toque.ui.Screen
 import app.toque.ui.Ui
+import app.toque.ui.tap
 
 /** Valeurs brutes de la base moteur, trames émises/reçues, et commandes de la base simulée. */
 class DiagnosticsScreen(a: MainActivity) : Screen(a) {
@@ -192,5 +199,241 @@ class KnobScreen(a: MainActivity) : Screen(a) {
     override fun onKnobPress(): Boolean {
         last.text = "●"
         return true
+    }
+}
+
+/** Test de l'anneau lumineux de la molette : couleurs prédéfinies, cycle automatique et canaux manuels. */
+class KnobLightTestScreen(a: MainActivity) : Screen(a) {
+    override val title = tr("Anneau lumineux")
+
+    private data class Preset(val label: String, val rgb: Rgb, val dotColor: Int)
+
+    private val handler = Handler(Looper.getMainLooper())
+    private val bars = ArrayList<SeekBar>()
+    private val valViews = ArrayList<TextView>()
+    private lateinit var status: TextView
+    private lateinit var readout: TextView
+    private lateinit var cycleBtnText: TextView
+
+    private var current = Rgb.USUAL_WHITE
+    private var updatingSliders = false
+    private var cycling = false
+    private var cycleIndex = 0
+    private lateinit var presets: List<Preset>
+
+    private val cycleStep = object : Runnable {
+        override fun run() {
+            if (!cycling) return
+            val p = presets[cycleIndex % presets.size]
+            cycleIndex++
+            applyColour(p.rgb, p.label, fromCycle = true)
+            handler.postDelayed(this, 1_500)
+        }
+    }
+
+    override fun build(): View {
+        presets = listOf(
+            Preset(tr("Rouge"), Rgb(79, 0, 0), 0xFFE53935.toInt()),
+            Preset(tr("Orange"), Rgb(79, 30, 0), 0xFFF58220.toInt()),
+            Preset(tr("Vert"), Rgb(0, 79, 0), 0xFF2EC454.toInt()),
+            Preset(tr("Cyan"), Rgb(0, 79, 79), 0xFF00C4CC.toInt()),
+            Preset(tr("Blanc"), Rgb.USUAL_WHITE, 0xFFF5F5F5.toInt()),
+            Preset(tr("Veilleuse"), Rgb(0, 0, KnobLight.NIGHT_LEVEL), 0xFF9E9E9E.toInt()),
+            Preset(tr("Éteinte"), Rgb(0, 0, 0), 0xFF2A2A2A.toInt()),
+        )
+
+        val root = Ui.horizontal(c, Gravity.TOP)
+        root.setPadding(Ui.u(24), Ui.u(6), Ui.u(24), Ui.u(20))
+
+        // Colonne gauche : couleurs prédéfinies et cycle automatique
+        val left = Ui.card(c, 22f)
+        left.addView(Ui.label(c, tr("Couleurs prédéfinies")))
+        left.addView(Ui.text(c, tr("Appuyez sur une couleur ou ajustez chaque LED pour tester l'anneau."), 15f, Ui.TEXT2), Ui.lp(t = 6, b = 14))
+
+        val rows = presets.chunked(2)
+        for (group in rows) {
+            val row = Ui.horizontal(c)
+            for ((i, p) in group.withIndex()) {
+                val btn = presetButton(p)
+                row.addView(btn, LinearLayout.LayoutParams(0, Ui.WRAP, 1f).apply {
+                    if (i == 0) rightMargin = Ui.u(10)
+                })
+            }
+            if (group.size == 1) row.addView(View(c), LinearLayout.LayoutParams(0, 0, 1f))
+            left.addView(row, Ui.lp(Ui.MATCH, Ui.WRAP, b = 10))
+        }
+
+        left.addView(Ui.spacer(c, h = 8, weight = 1f))
+
+        val actions = Ui.horizontal(c)
+        val cycleBtn = Ui.button(c, tr("Tout tester"), Ui.Style.PRIMARY, Icon.Kind.PLAY, height = 56, textSize = 17f) {
+            if (cycling) stopCycle() else startCycle()
+        }
+        cycleBtnText = (0 until cycleBtn.childCount).map { cycleBtn.getChildAt(it) }.filterIsInstance<TextView>().first()
+        actions.addView(cycleBtn, Ui.lp(Ui.WRAP, Ui.WRAP, r = 10))
+        actions.addView(Ui.button(c, tr("Rétablir"), Ui.Style.GHOST, height = 56, textSize = 17f) {
+            stopCycle()
+            KnobLight.endPreview()
+            a.refreshKnob()
+            status.setTextColor(Ui.TEXT2)
+            status.text = tr("En attente d'un essai")
+        })
+        left.addView(actions, Ui.lp(t = 12))
+        root.addView(left, LinearLayout.LayoutParams(0, Ui.MATCH, 1.05f).apply { rightMargin = Ui.u(16) })
+
+        // Colonne droite : réglage manuel des 3 canaux + retour d'état
+        val right = Ui.card(c, 22f)
+        right.addView(Ui.label(c, tr("Canaux manuels (0–79)")))
+
+        bars.clear()
+        valViews.clear()
+        val channels = listOf(
+            Triple(tr("Rouge"), 0xFFE53935.toInt(), current.red),
+            Triple(tr("Vert"), 0xFF2EC454.toInt(), current.green),
+            Triple(tr("Blanc (blue)"), 0xFFE0E0E0.toInt(), current.white),
+        )
+        for ((idx, ch) in channels.withIndex()) {
+            right.addView(channelRow(idx, ch.first, ch.second, ch.third), Ui.lp(Ui.MATCH, Ui.WRAP, t = 16))
+        }
+
+        right.addView(Ui.spacer(c, h = 8, weight = 1f))
+
+        val box = Ui.vertical(c)
+        box.background = Ui.round(Ui.SURFACE2, 16f, Ui.STROKE, 1f)
+        box.setPadding(Ui.u(16), Ui.u(12), Ui.u(16), Ui.u(12))
+        readout = Ui.text(c, formatRgb(current), 20f, Ui.TEXT, Ui.MEDIUM).apply { typeface = Typeface.MONOSPACE }
+        status = Ui.text(c, tr("En attente d'un essai"), 15f, Ui.TEXT2)
+        box.addView(readout)
+        box.addView(status, Ui.lp(t = 4))
+        right.addView(box, Ui.lp(Ui.MATCH, Ui.WRAP, t = 14))
+
+        root.addView(right, LinearLayout.LayoutParams(0, Ui.MATCH, 0.95f))
+        return root
+    }
+
+    private fun presetButton(p: Preset): LinearLayout {
+        val btn = Ui.horizontal(c, Gravity.CENTER_VERTICAL)
+        btn.minimumHeight = Ui.u(62)
+        btn.setPadding(Ui.u(16), Ui.u(10), Ui.u(16), Ui.u(10))
+        btn.background = Ui.pressable(Ui.round(Ui.SURFACE2, 16f, Ui.STROKE, 1f), 16f)
+        val dot = View(c).apply {
+            background = Ui.round(p.dotColor, 11f, Color.argb(90, 128, 128, 128), 1.5f)
+        }
+        btn.addView(dot, LinearLayout.LayoutParams(Ui.u(22), Ui.u(22)).apply { rightMargin = Ui.u(12) })
+        val col = Ui.vertical(c)
+        col.addView(Ui.text(c, p.label, 17f, Ui.TEXT, Ui.MEDIUM))
+        col.addView(Ui.text(c, "${p.rgb.red} · ${p.rgb.green} · ${p.rgb.white}", 13f, Ui.TEXT3).apply { typeface = Typeface.MONOSPACE })
+        btn.addView(col, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        btn.isClickable = true
+        btn.tap {
+            stopCycle()
+            applyColour(p.rgb, p.label)
+        }
+        return btn
+    }
+
+    private fun channelRow(index: Int, name: String, dotColor: Int, initial: Int): LinearLayout {
+        val box = Ui.vertical(c)
+        val head = Ui.horizontal(c)
+        val dot = View(c).apply {
+            background = Ui.round(dotColor, 8f, Color.argb(90, 128, 128, 128), 1f)
+        }
+        head.addView(dot, LinearLayout.LayoutParams(Ui.u(16), Ui.u(16)).apply { rightMargin = Ui.u(10) })
+        head.addView(Ui.text(c, name, 17f, Ui.TEXT, Ui.MEDIUM), LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        val valView = Ui.text(c, initial.toString(), 18f, Ui.TEXT, Ui.MEDIUM).apply { typeface = Typeface.MONOSPACE }
+        head.addView(valView)
+        box.addView(head)
+
+        val ctrl = Ui.horizontal(c)
+        val bar = SeekBar(c).apply {
+            max = Rgb.MAX
+            progress = initial
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                    valView.text = p.toString()
+                    if (!updatingSliders && fromUser) {
+                        stopCycle()
+                        applyFromSliders()
+                    }
+                }
+                override fun onStartTrackingTouch(s: SeekBar?) {}
+                override fun onStopTrackingTouch(s: SeekBar?) {}
+            })
+        }
+        fun step(delta: Int) {
+            stopCycle()
+            val next = (bar.progress + delta).coerceIn(0, Rgb.MAX)
+            updatingSliders = true
+            bar.progress = next
+            valView.text = next.toString()
+            updatingSliders = false
+            applyFromSliders()
+        }
+        ctrl.addView(Ui.button(c, "−", Ui.Style.SECONDARY, height = 44, textSize = 20f) { step(-5) }, Ui.lp(Ui.WRAP, Ui.WRAP, r = 8))
+        ctrl.addView(bar, LinearLayout.LayoutParams(0, Ui.WRAP, 1f))
+        ctrl.addView(Ui.button(c, "+", Ui.Style.SECONDARY, height = 44, textSize = 20f) { step(5) }, Ui.lp(Ui.WRAP, Ui.WRAP, l = 8))
+        box.addView(ctrl, Ui.lp(Ui.MATCH, Ui.WRAP, t = 8))
+
+        bars += bar
+        valViews += valView
+        return box
+    }
+
+    private fun applyFromSliders() {
+        val rgb = Rgb(bars[0].progress, bars[1].progress, bars[2].progress)
+        applyColour(rgb, formatRgb(rgb))
+    }
+
+    private fun applyColour(rgb: Rgb, label: String, fromCycle: Boolean = false) {
+        current = rgb
+        updatingSliders = true
+        bars[0].progress = rgb.red
+        bars[1].progress = rgb.green
+        bars[2].progress = rgb.white
+        valViews[0].text = rgb.red.toString()
+        valViews[1].text = rgb.green.toString()
+        valViews[2].text = rgb.white.toString()
+        updatingSliders = false
+        readout.text = formatRgb(rgb)
+
+        KnobLight.preview(rgb) { ok ->
+            handler.post {
+                if (ok) {
+                    status.setTextColor(Ui.OK)
+                    status.text = if (KnobLight.usingDirectAccess) {
+                        tr("Appliqué : %s (accès direct)", label)
+                    } else {
+                        tr("Appliqué : %s (root)", label)
+                    }
+                } else {
+                    status.setTextColor(Ui.DANGER)
+                    status.text = tr("Échec d'écriture sur les LED de l'anneau")
+                    if (fromCycle) stopCycle()
+                }
+            }
+        }
+    }
+
+    private fun startCycle() {
+        cycling = true
+        cycleIndex = 0
+        cycleBtnText.text = tr("Arrêter le test")
+        handler.removeCallbacks(cycleStep)
+        handler.post(cycleStep)
+    }
+
+    private fun stopCycle() {
+        if (!cycling) return
+        cycling = false
+        handler.removeCallbacks(cycleStep)
+        cycleBtnText.text = tr("Tout tester")
+    }
+
+    private fun formatRgb(rgb: Rgb) = "R ${rgb.red} · G ${rgb.green} · B ${rgb.white}"
+
+    override fun onHide() {
+        stopCycle()
+        KnobLight.endPreview()
+        a.refreshKnob()
     }
 }

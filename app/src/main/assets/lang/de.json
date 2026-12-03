@@ -723,5 +723,22 @@
   "Collez l'adresse d'une page de recette : le robot récupère le titre, les ingrédients et les étapes.": "Fügen Sie die Adresse einer Rezeptseite ein: Das Gerät holt Titel, Zutaten und Schritte.",
   "Réglages convertis automatiquement pour les recettes écrites pour le Thermomix (Cookomix, Yummix…). Pour les autres recettes, la conversion est partielle : choisissez vous-même les réglages du robot.": "Für Rezepte, die für den Thermomix geschrieben sind (Cookomix, Yummix…), werden die Einstellungen automatisch umgewandelt. Bei anderen Rezepten ist die Umwandlung unvollständig: Wählen Sie die Geräteeinstellungen selbst.",
   "Éditeur": "Editor",
-  "Fichiers Thermomix": "Thermomix-Dateien"
+  "Fichiers Thermomix": "Thermomix-Dateien",
+  "Anneau lumineux": "Drehknopf-Ring",
+  "Couleurs prédéfinies": "Voreingestellte Farben",
+  "Appuyez sur une couleur ou ajustez chaque LED pour tester l'anneau.": "Tippe auf eine Farbe oder stelle jede LED ein, um den Ring zu testen.",
+  "Rouge": "Rot",
+  "Orange": "Orange",
+  "Vert": "Grün",
+  "Cyan": "Cyan",
+  "Blanc": "Weiß",
+  "Tout tester": "Alle testen",
+  "Arrêter le test": "Test stoppen",
+  "Rétablir": "Zurücksetzen",
+  "Canaux manuels (0–79)": "Manuelle Kanäle (0–79)",
+  "Blanc (blue)": "Weiß (blue)",
+  "En attente d'un essai": "Warte auf einen Test",
+  "Appliqué : %s (accès direct)": "Angewendet: %s (Direktzugriff)",
+  "Appliqué : %s (root)": "Angewendet: %s (Root)",
+  "Échec d'écriture sur les LED de l'anneau": "Schreiben auf die Ring-LEDs fehlgeschlagen"
 }

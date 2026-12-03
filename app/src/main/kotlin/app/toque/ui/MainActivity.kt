@@ -202,6 +202,7 @@ class MainActivity : Activity() {
             }.apply { priority = Thread.MIN_PRIORITY }.start()
         }, 4_000)
 
+        KnobLight.savedFile = java.io.File(filesDir, "knob-light.saved")
         KnobLight.log = { m -> app.log.write("molette", m) }
         sounds = Sounds(this, app.log)
         sounds.load()
