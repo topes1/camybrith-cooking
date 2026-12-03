@@ -28,20 +28,32 @@ object KnobLight {
     private const val SAVED = "/data/local/tmp/camybrith-knob-light.saved"
     const val NIGHT_LEVEL = 3
 
+    private val ORANGE_R818 = Rgb(79, 5, 0)
+
     /** Journal de l'appli (posé par l'activité). */
     @Volatile var log: (String) -> Unit = {}
 
     /** Fichier de sauvegarde local utilisé en accès direct sans root (posé par l'activité). */
     @Volatile var savedFile: File? = null
 
+    /** Vrai sur Allwinner R818 (étalonnage spécifique de l'orange : vert à 5 au lieu de 30). */
+    @Volatile var isR818: Boolean = false
+
     private val worker = Executors.newSingleThreadExecutor { r -> Thread(r, "camybrith-molette").apply { isDaemon = true } }
-    private val ring = KnobRing(RootLeds) { m -> log(m) }
+    private val ring = KnobRing(
+        RootLeds,
+        colourOf = { c -> if (c == RingColour.ORANGE && isR818) ORANGE_R818 else c.rgb },
+        log = { m -> log(m) },
+    )
     @Volatile private var dimmed = false
     @Volatile private var previewing = false
     private var previewRestore: Rgb? = null
     /** Dernière demande du code couleur transmise ([UNSET] : aucune ; null : code couleur coupé). */
     private var requested: Any? = UNSET
     private object UNSET
+
+    /** Couleur RGB appliquée pour [c] sur ce robot. */
+    fun rgbOf(c: RingColour): Rgb = if (c == RingColour.ORANGE && isR818) ORANGE_R818 else c.rgb ?: Rgb.USUAL_WHITE
 
     /** Vrai si l'anneau est piloté par accès direct aux fichiers sysfs (sans root). */
     val usingDirectAccess: Boolean get() = RootLeds.direct

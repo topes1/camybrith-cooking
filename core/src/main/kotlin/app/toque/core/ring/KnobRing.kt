@@ -84,7 +84,11 @@ interface RingLeds {
  * Le blanc est celui que l'anneau avait au démarrage de Camybrith Cooking, lu une seule fois. Si les LED sont
  * absentes ou le root refusé, plus rien n'est tenté et c'est noté une fois dans le journal.
  */
-class KnobRing(private val leds: RingLeds, private val log: (String) -> Unit = {}) {
+class KnobRing(
+    private val leds: RingLeds,
+    private val colourOf: (RingColour) -> Rgb? = { it.rgb },
+    private val log: (String) -> Unit = {},
+) {
     private var white: Rgb? = null
     private var broken = false
     /** Ce qui est sur l'anneau, si Camybrith Cooking l'a écrit (null : inconnu). */
@@ -159,7 +163,7 @@ class KnobRing(private val leds: RingLeds, private val log: (String) -> Unit = {
         write(c, if (c == w) null else w)
     }
 
-    private fun rgbOf(c: RingColour): Rgb? = c.rgb ?: baseWhite()
+    private fun rgbOf(c: RingColour): Rgb? = colourOf(c) ?: baseWhite()
 
     private fun baseWhite(): Rgb? {
         white?.let { return it }

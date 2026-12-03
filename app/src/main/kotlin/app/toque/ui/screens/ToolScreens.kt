@@ -233,10 +233,10 @@ class KnobLightTestScreen(a: MainActivity) : Screen(a) {
 
     override fun build(): View {
         presets = listOf(
-            Preset(tr("Rouge"), Rgb(79, 0, 0), 0xFFE53935.toInt()),
-            Preset(tr("Orange"), Rgb(79, 30, 0), 0xFFF58220.toInt()),
-            Preset(tr("Vert"), Rgb(0, 79, 0), 0xFF2EC454.toInt()),
-            Preset(tr("Cyan"), Rgb(0, 79, 79), 0xFF00C4CC.toInt()),
+            Preset(tr("Rouge"), KnobLight.rgbOf(app.toque.core.ring.RingColour.RED), 0xFFE53935.toInt()),
+            Preset(tr("Orange"), KnobLight.rgbOf(app.toque.core.ring.RingColour.ORANGE), 0xFFF58220.toInt()),
+            Preset(tr("Vert"), KnobLight.rgbOf(app.toque.core.ring.RingColour.GREEN), 0xFF2EC454.toInt()),
+            Preset(tr("Cyan"), KnobLight.rgbOf(app.toque.core.ring.RingColour.CYAN), 0xFF00C4CC.toInt()),
             Preset(tr("Blanc"), Rgb.USUAL_WHITE, 0xFFF5F5F5.toInt()),
             Preset(tr("Veilleuse"), Rgb(0, 0, KnobLight.NIGHT_LEVEL), 0xFF9E9E9E.toInt()),
             Preset(tr("Éteinte"), Rgb(0, 0, 0), 0xFF2A2A2A.toInt()),

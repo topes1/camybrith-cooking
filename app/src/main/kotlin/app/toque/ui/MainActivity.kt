@@ -25,6 +25,7 @@ import app.toque.core.machine.EventType
 import app.toque.core.machine.JobSpec
 import app.toque.core.machine.MachineEvent
 import app.toque.core.machine.PauseReason
+import app.toque.core.machine.RobotModel
 import app.toque.core.machine.SafetyPolicy
 import app.toque.core.machine.Snapshot
 import app.toque.core.machine.Verdict
@@ -202,6 +203,7 @@ class MainActivity : Activity() {
             }.apply { priority = Thread.MIN_PRIORITY }.start()
         }, 4_000)
 
+        KnobLight.isR818 = prefs.robotModel == RobotModel.SMART_R818
         KnobLight.savedFile = java.io.File(filesDir, "knob-light.saved")
         KnobLight.log = { m -> app.log.write("molette", m) }
         sounds = Sounds(this, app.log)
