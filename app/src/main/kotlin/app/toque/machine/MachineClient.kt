@@ -111,7 +111,8 @@ class MachineClient(private val context: Context) {
             true
         }
         if (pilotMissing) return
-        startPilot(context)
+        val serviceStarted = startPilotService(context)
+        if (!serviceStarted) launchPilotActivity(context)
         fun tryBind(attempt: Int) {
             if (bound) return
             try {
@@ -123,6 +124,9 @@ class MachineClient(private val context: Context) {
             }
         }
         tryBind(1)
+        if (serviceStarted) {
+            main.postDelayed({ if (!connected) launchPilotActivity(context) }, 1_200)
+        }
     }
 
     /** Diffuse un état sans passer par le service : pour les captures d'écran de l'interface. */
@@ -216,19 +220,26 @@ class MachineClient(private val context: Context) {
 fun pilotIntent(): Intent = Intent().setComponent(ComponentName(Ipc.PILOT_PACKAGE, Ipc.PILOT_SERVICE))
     .addFlags(Intent.FLAG_INCLUDE_STOPPED_PACKAGES)
 
-/** Démarre le pilote (service au premier plan sur Android 8 : autorisé même en arrière-plan). */
+/** Démarre le pilote (service au premier plan sur Android 8+ ; repli sur PiloteLauncher si refusé). */
 fun startPilot(c: Context) {
+    if (!startPilotService(c)) launchPilotActivity(c)
+}
+
+private fun startPilotService(c: Context): Boolean = try {
+    val i = pilotIntent()
+    val cn = if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
+    cn != null
+} catch (_: Exception) {
+    false
+}
+
+private fun launchPilotActivity(c: Context) {
     try {
         c.startActivity(
             Intent()
                 .setComponent(ComponentName(Ipc.PILOT_PACKAGE, "app.toque.machine.PiloteLauncher"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-    } catch (_: Exception) {
-    }
-    try {
-        val i = pilotIntent()
-        if (android.os.Build.VERSION.SDK_INT >= 26) c.startForegroundService(i) else c.startService(i)
     } catch (_: Exception) {
     }
 }
