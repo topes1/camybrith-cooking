@@ -36,6 +36,7 @@ import app.toque.core.ring.RingColour
 import app.toque.recipes.LidlSync
 import app.toque.recipes.SyncService
 import app.toque.update.Updater
+import app.toque.ui.screens.CookScreen
 import app.toque.ui.screens.HomeScreen
 import app.toque.ui.screens.ManualScreen
 import app.toque.ui.screens.ProgramsScreen
@@ -299,6 +300,8 @@ class MainActivity : Activity() {
             if (Ui.Theme.of(prefs.theme) != Ui.Theme.AUTO) return
             if (Ui.resolve(Ui.Theme.AUTO) == Ui.theme) return
             if (stack.size != 1 || snapshot.busy || overlay.visibility == View.VISIBLE) return
+            // Écran en veille : on attend le prochain réveil, une recréation le rallumerait (issue #20).
+            if (sleeping) return
             reopenSection = stack.first().section
             recreate()
         }
@@ -371,7 +374,8 @@ class MainActivity : Activity() {
         unsubscribeEvents?.invoke()
         main.removeCallbacks(themeCheck)
         main.removeCallbacks(sleepCheck)
-        wakeScreen("appli en arrière-plan")
+        // Une recréation (thème, langue) n'est pas un vrai passage en arrière-plan : pas de réveil (issue #20).
+        if (!isChangingConfigurations) wakeScreen("appli en arrière-plan")
         KnobLight.release()
         super.onStop()
     }
@@ -465,6 +469,7 @@ class MainActivity : Activity() {
         rail.select(stack.firstOrNull()?.section)
         s.onShow()
         s.onSnapshot(snapshot)
+        app.cooking = stack.filterIsInstance<CookScreen>().lastOrNull()?.let { it.recipe to it.index }
     }
 
     fun refreshTitle() {

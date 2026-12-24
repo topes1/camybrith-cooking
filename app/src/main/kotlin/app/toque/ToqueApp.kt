@@ -10,6 +10,7 @@ import android.os.Process
 import app.toque.core.i18n.I18n
 import app.toque.core.machine.TemperatureTable
 import app.toque.machine.MachineClient
+import app.toque.recipes.Fridge
 import app.toque.recipes.RecipeRepo
 import app.toque.recipes.WebEditor
 import app.toque.ui.MainActivity
@@ -22,7 +23,11 @@ class ToqueApp : Application() {
         private set
     val machine: MachineClient by lazy { MachineClient(this) }
     val recipes: RecipeRepo by lazy { RecipeRepo(this) }
+    val fridge: Fridge by lazy { Fridge(this) }
     val homeAssistant: HomeAssistant by lazy { HomeAssistant(this) }
+
+    /** Recette guidée affichée et son étape (pour MQTT) ; null hors de l'écran de recette. */
+    @Volatile var cooking: Pair<app.toque.core.recipes.Recipe, Int>? = null
     /** Dernière anomalie du compilateur repérée (vide si aucune) : affichée par l'interface. */
     @Volatile var compilerProblem = ""
     val compilerWatch: CompilerWatch by lazy { CompilerWatch(log) { what -> compilerProblem = what; compilerListener?.invoke(what) } }
